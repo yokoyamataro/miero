@@ -751,8 +751,18 @@ export function MobileCalendarView({
         )}
         <div className="flex-1 overflow-auto p-3 space-y-4">
           {todayEvents.length === 0 ? (
-            <div className="text-center text-muted-foreground py-8 text-sm">
-              この日の予定はありません
+            <div className="flex flex-col items-center justify-center py-12 gap-4">
+              <div className="text-muted-foreground text-sm">
+                この日の予定はありません
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCreateSheet(true)}
+                className="flex flex-col items-center justify-center gap-2 w-40 h-40 rounded-2xl bg-primary text-primary-foreground shadow-lg active:scale-95 transition-transform"
+              >
+                <Plus className="h-12 w-12" strokeWidth={2.5} />
+                <span className="text-base font-semibold">新規予定</span>
+              </button>
             </div>
           ) : (
             <>
