@@ -2,7 +2,8 @@ import { type NextRequest, NextResponse } from "next/server";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 
 // 認証不要なパス
-const publicPaths = ["/login", "/auth/callback"];
+// /api/mcp は Bearer トークンで自前認証するため middleware を通さない
+const publicPaths = ["/login", "/auth/callback", "/api/mcp"];
 
 // モバイル端末判定用のUser-Agentパターン
 // iPadは画面が広いためPC版を表示する
