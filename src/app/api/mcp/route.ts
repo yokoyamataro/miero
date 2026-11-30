@@ -57,21 +57,14 @@ async function handle(req: Request): Promise<Response> {
   });
 
   await server.connect(transport);
-  try {
-    return await transport.handleRequest(req);
-  } finally {
-    // クリーンアップ
-    try {
-      await transport.close();
-    } catch {
-      // ignore
-    }
-    try {
-      await server.close();
-    } catch {
-      // ignore
-    }
-  }
+
+  // クライアント切断時にクリーンアップ (ストリームが書き終わる前に close しないため)
+  req.signal.addEventListener("abort", () => {
+    transport.close().catch(() => {});
+    server.close().catch(() => {});
+  });
+
+  return await transport.handleRequest(req);
 }
 
 export async function POST(req: Request): Promise<Response> {
