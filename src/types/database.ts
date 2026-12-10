@@ -1462,3 +1462,95 @@ export interface AttendanceDaily {
   note: string | null;
   created_at: string;
 }
+
+// ============================================
+// Payroll (給与管理)
+// ============================================
+export type EmploymentType = "役員" | "専従者" | "従業員";
+
+export const EMPLOYMENT_TYPE_OPTIONS: EmploymentType[] = ["役員", "専従者", "従業員"];
+
+export interface SalaryProfile {
+  id: string;
+  employee_id: string;
+  employment_type: EmploymentType;
+  affiliation: string | null;
+  base_salary: number;
+  hourly_rate: number;
+  qualification_allowance: number;
+  position_allowance: number;
+  mobile_allowance: number;
+  commute_allowance: number;
+  car_allowance: number;
+  family_allowance: number;
+  health_insurance: number;
+  long_term_care_insurance: number;
+  child_support_fund: number;
+  pension_insurance: number;
+  employment_insurance_rate: number;
+  income_tax_base: number;
+  resident_tax: number;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SalaryProfileWithEmployee extends SalaryProfile {
+  employee: {
+    id: string;
+    name: string;
+    role: string;
+  } | null;
+}
+
+export interface Payslip {
+  id: string;
+  employee_id: string;
+  year: number;
+  month: number;
+  payment_date: string | null;
+  // 勤怠
+  work_days: number;
+  work_hours: number;
+  overtime_hours: number;
+  holiday_work_hours: number;
+  late_night_overtime_hours: number;
+  late_early_leave_hours: number;
+  paid_leave_days: number;
+  // 支給
+  base_salary: number;
+  overtime_pay: number;
+  holiday_pay: number;
+  family_allowance: number;
+  qualification_allowance: number;
+  position_allowance: number;
+  mobile_allowance: number;
+  commute_allowance: number;
+  car_allowance: number;
+  late_early_leave_deduction: number;
+  // 控除
+  health_insurance: number;
+  long_term_care_insurance: number;
+  child_support_fund: number;
+  pension_insurance: number;
+  employment_insurance: number;
+  income_tax: number;
+  resident_tax: number;
+  // 計算
+  taxable_income: number;
+  year_end_adjustment: number;
+  gross_pay: number;
+  total_deductions: number;
+  net_pay: number;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PayslipWithEmployee extends Payslip {
+  employee: {
+    id: string;
+    name: string;
+    role: string;
+  } | null;
+}

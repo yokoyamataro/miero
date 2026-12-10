@@ -19,6 +19,7 @@ import {
   ChevronDown,
   BookOpen,
   Target,
+  Wallet,
 } from "lucide-react";
 import { format, addHours } from "date-fns";
 import { ja } from "date-fns/locale";
@@ -46,6 +47,7 @@ const navItems = [
 const adminNavItems = [
   { href: "/skills", label: "スキル", icon: Target },
   { href: "/employees", label: "社員", icon: Users },
+  { href: "/payroll", label: "給与", icon: Wallet },
   { href: "/settings/standard-tasks", label: "標準業務", icon: Settings },
   { href: "/settings/work-calendars", label: "カレンダー設定", icon: CalendarCog },
 ];
