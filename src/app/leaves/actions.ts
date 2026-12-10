@@ -135,7 +135,14 @@ export async function createLeave(data: {
 
   if (leaveType.includes("全日")) {
     days = -1;
+  } else if (leaveType.includes("1/2日")) {
+    days = -0.5;
+  } else if (leaveType.includes("1/4日")) {
+    days = -0.25;
+  } else if (leaveType.includes("1/8日")) {
+    days = -0.125;
   } else if (leaveType.includes("午前") || leaveType.includes("午後")) {
+    // 過去データの互換性のため残す（UIからは選択できない）
     days = -0.5;
   }
 
@@ -504,24 +511,48 @@ export async function getAvailableLeaveTypes(leaveDate: string): Promise<{
     "冬季休暇": 0,
   };
 
+  // カテゴリごとに「指定日に有効な付与期間」を収集
+  // 使用は有効な付与期間内に収まるものだけを減算する
+  // (期限切れの付与に紐づく過去の使用が別期間に持ち越されないようにする)
+  const validGrantSpans: Record<string, { start: Date; end: Date }[]> = {
+    "有給休暇": [],
+    "冬季休暇": [],
+  };
+
+  // 1パス目: 有効な付与を集計し、期間を記録
   for (const leave of leaves || []) {
     const category = leave.leave_category;
     if (!summaryMap.hasOwnProperty(category)) continue;
+    if (leave.entry_type !== "grant") continue;
 
-    if (leave.entry_type === "grant") {
-      // 有効期限チェック
-      if (leave.expires_at) {
-        const expiresAtDate = new Date(leave.expires_at);
-        if (leaveDateObj > expiresAtDate) continue;
-      }
-      // 付与日チェック（付与日より前は使用不可）
-      const grantDate = new Date(leave.leave_date);
-      if (leaveDateObj < grantDate) continue;
+    const grantDate = new Date(leave.leave_date);
+    // 付与日より前の日付には使えない
+    if (leaveDateObj < grantDate) continue;
+    // 期限切れの付与は使えない
+    const expiresAt = leave.expires_at ? new Date(leave.expires_at) : null;
+    if (expiresAt && leaveDateObj > expiresAt) continue;
 
-      summaryMap[category] += Number(leave.days);
-    } else if (leave.entry_type === "use" && (leave.status === "approved" || leave.status === "pending")) {
-      summaryMap[category] += Number(leave.days); // days はマイナス値
-    }
+    summaryMap[category] += Number(leave.days);
+    validGrantSpans[category].push({
+      start: grantDate,
+      end: expiresAt ?? new Date("9999-12-31"),
+    });
+  }
+
+  // 2パス目: 使用を減算 (有効な付与期間内のものだけ)
+  for (const leave of leaves || []) {
+    const category = leave.leave_category;
+    if (!summaryMap.hasOwnProperty(category)) continue;
+    if (leave.entry_type !== "use") continue;
+    if (leave.status !== "approved" && leave.status !== "pending") continue;
+
+    const useDate = new Date(leave.leave_date);
+    const inValidSpan = validGrantSpans[category].some(
+      (s) => useDate >= s.start && useDate <= s.end
+    );
+    if (!inValidSpan) continue;
+
+    summaryMap[category] += Number(leave.days); // days はマイナス値
   }
 
   // 残日数がある休暇種類のみ返す
@@ -529,13 +560,14 @@ export async function getAvailableLeaveTypes(leaveDate: string): Promise<{
 
   for (const [category, remaining] of Object.entries(summaryMap)) {
     if (remaining > 0) {
+      // 有給休暇・冬季休暇は 1/4日 まで取得可能 (1/8日は一旦見送り)
       result.push({
         category: category as LeaveCategory,
         remaining,
         leaveTypes: [
           `${category}（全日）`,
-          `${category}（午前）`,
-          `${category}（午後）`,
+          `${category}（1/2日）`,
+          `${category}（1/4日）`,
         ],
       });
     }
@@ -547,8 +579,7 @@ export async function getAvailableLeaveTypes(leaveDate: string): Promise<{
     remaining: -1,
     leaveTypes: [
       "無給休暇（全日）",
-      "無給休暇（午前）",
-      "無給休暇（午後）",
+      "無給休暇（1/2日）",
     ],
   });
 

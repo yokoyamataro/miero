@@ -38,6 +38,7 @@ import {
   LEAVE_STATUS_COLORS,
 } from "@/types/database";
 import { createLeave, deleteLeave, getAvailableLeaveTypes } from "@/app/leaves/actions";
+import { formatDays } from "@/lib/leave-format";
 import { format } from "date-fns";
 import { ja } from "date-fns/locale";
 
@@ -171,13 +172,13 @@ export function MobileLeaveList({
             <CardContent className="p-4">
               <div className="text-xs text-muted-foreground">{summary.leave_category}</div>
               <div className="flex items-baseline gap-1 mt-1">
-                <span className={`text-2xl font-bold ${summary.remaining < 0 ? "text-destructive" : ""}`}>
-                  {summary.remaining}
+                <span className={`text-2xl font-bold tabular-nums ${summary.remaining < 0 ? "text-destructive" : ""}`}>
+                  {formatDays(summary.remaining)}
                 </span>
                 <span className="text-sm text-muted-foreground">日</span>
               </div>
               <div className="text-xs text-muted-foreground mt-1">
-                付与{summary.total_granted} / 使用{summary.total_used}
+                付与{formatDays(summary.total_granted)} / 使用{formatDays(summary.total_used)}
               </div>
             </CardContent>
           </Card>
@@ -299,7 +300,7 @@ export function MobileLeaveList({
                 onChange={(e) =>
                   setRequestForm({ ...requestForm, reason: e.target.value })
                 }
-                placeholder="遠方の場合は行先を入力"
+                placeholder="1/2・1/4・1/8日の場合は希望時間帯を入力（例：10:00〜12:00）。遠方の場合は行先も。"
                 rows={3}
               />
             </div>

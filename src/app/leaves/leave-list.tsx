@@ -66,6 +66,7 @@ import {
   grantLeaveBalance,
   getAvailableLeaveTypes,
 } from "./actions";
+import { formatDays } from "@/lib/leave-format";
 import { format } from "date-fns";
 import { ja } from "date-fns/locale";
 
@@ -359,22 +360,22 @@ export function LeaveList({
                   return Object.entries(groupedByEmployee).map(([empId, data]) => (
                     <TableRow key={empId}>
                       <TableCell className="font-medium">{data.name}</TableCell>
-                      <TableCell className="text-right">{data.有給休暇?.total_granted ?? 0}</TableCell>
-                      <TableCell className="text-right">{data.有給休暇?.total_used ?? 0}</TableCell>
-                      <TableCell className="text-right font-bold">
+                      <TableCell className="text-right tabular-nums">{formatDays(data.有給休暇?.total_granted ?? 0)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{formatDays(data.有給休暇?.total_used ?? 0)}</TableCell>
+                      <TableCell className="text-right font-bold tabular-nums">
                         {(data.有給休暇?.remaining ?? 0) < 0 ? (
-                          <span className="text-destructive">{data.有給休暇?.remaining ?? 0}</span>
+                          <span className="text-destructive">{formatDays(data.有給休暇?.remaining ?? 0)}</span>
                         ) : (
-                          data.有給休暇?.remaining ?? 0
+                          formatDays(data.有給休暇?.remaining ?? 0)
                         )}
                       </TableCell>
-                      <TableCell className="text-right">{data.冬季休暇?.total_granted ?? 0}</TableCell>
-                      <TableCell className="text-right">{data.冬季休暇?.total_used ?? 0}</TableCell>
-                      <TableCell className="text-right font-bold">
+                      <TableCell className="text-right tabular-nums">{formatDays(data.冬季休暇?.total_granted ?? 0)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{formatDays(data.冬季休暇?.total_used ?? 0)}</TableCell>
+                      <TableCell className="text-right font-bold tabular-nums">
                         {(data.冬季休暇?.remaining ?? 0) < 0 ? (
-                          <span className="text-destructive">{data.冬季休暇?.remaining ?? 0}</span>
+                          <span className="text-destructive">{formatDays(data.冬季休暇?.remaining ?? 0)}</span>
                         ) : (
-                          data.冬季休暇?.remaining ?? 0
+                          formatDays(data.冬季休暇?.remaining ?? 0)
                         )}
                       </TableCell>
                     </TableRow>
@@ -388,17 +389,17 @@ export function LeaveList({
                 <div key={summary.leave_category} className="p-4 border rounded-lg">
                   <div className="text-sm text-muted-foreground">{summary.leave_category}</div>
                   <div className="flex items-baseline gap-2 mt-1">
-                    <span className="text-2xl font-bold">
+                    <span className="text-2xl font-bold tabular-nums">
                       {summary.remaining < 0 ? (
-                        <span className="text-destructive">{summary.remaining}</span>
+                        <span className="text-destructive">{formatDays(summary.remaining)}</span>
                       ) : (
-                        summary.remaining
+                        formatDays(summary.remaining)
                       )}
                     </span>
                     <span className="text-muted-foreground">日</span>
                   </div>
                   <div className="text-xs text-muted-foreground mt-1">
-                    付与: {summary.total_granted}日 / 使用: {summary.total_used}日
+                    付与: {formatDays(summary.total_granted)}日 / 使用: {formatDays(summary.total_used)}日
                   </div>
                 </div>
               ))}
@@ -543,11 +544,11 @@ export function LeaveList({
                         ? item.leave_category
                         : item.leave_type}
                     </TableCell>
-                    <TableCell className="text-right font-medium">
+                    <TableCell className="text-right font-medium tabular-nums">
                       {item.entry_type === "grant" ? (
-                        <span className="text-blue-600">+{item.days}</span>
+                        <span className="text-blue-600">+{formatDays(item.days)}</span>
                       ) : (
-                        <span className="text-red-600">{item.days}</span>
+                        <span className="text-red-600">{formatDays(item.days)}</span>
                       )}
                     </TableCell>
                     <TableCell>
@@ -557,11 +558,11 @@ export function LeaveList({
                         </Badge>
                       )}
                     </TableCell>
-                    <TableCell className="text-right font-bold">
-                      {item.balance_after.有給休暇}
+                    <TableCell className="text-right font-bold tabular-nums">
+                      {formatDays(item.balance_after.有給休暇)}
                     </TableCell>
-                    <TableCell className="text-right font-bold">
-                      {item.balance_after.冬季休暇}
+                    <TableCell className="text-right font-bold tabular-nums">
+                      {formatDays(item.balance_after.冬季休暇)}
                     </TableCell>
                     <TableCell className="max-w-[150px] truncate">
                       {item.reason || "-"}
@@ -667,7 +668,7 @@ export function LeaveList({
                 onChange={(e) =>
                   setRequestForm({ ...requestForm, reason: e.target.value })
                 }
-                placeholder="遠方の場合は行先を入力してください"
+                placeholder="1/2日・1/4日・1/8日の場合は希望の時間帯を入力してください（例：10:00〜12:00）。遠方の場合は行先も入力。"
                 rows={3}
               />
             </div>
