@@ -331,6 +331,189 @@ export function createMcpServer() {
   );
 
   // =============================================
+  // 5-2. 予定更新（完了チェック・日付変更）
+  // =============================================
+  server.registerTool(
+    "update_calendar_event",
+    {
+      title: "予定更新",
+      description:
+        "既存の予定1件の完了チェックや日付を変更する。start_date だけ指定した場合、複数日予定の end_date も同じ日数だけずらす。時刻・参加者・タイトルは変更しない。",
+      inputSchema: {
+        event_id: z.string().describe("予定ID (UUID)"),
+        is_completed: z.boolean().optional().describe("完了チェック true/false"),
+        start_date: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .optional()
+          .describe("新しい開始日 YYYY-MM-DD"),
+        end_date: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .nullable()
+          .optional()
+          .describe("新しい終了日 YYYY-MM-DD (省略時は開始日の移動に合わせて自動でずらす)"),
+      },
+    },
+    async ({ event_id, is_completed, start_date, end_date }) => {
+      if (is_completed === undefined && !start_date && end_date === undefined) {
+        return {
+          content: [{ type: "text", text: "変更内容が指定されていません" }],
+          isError: true,
+        };
+      }
+
+      const supabase = createAdminClient();
+      const { data: current, error: fetchError } = await supabase
+        .from("calendar_events")
+        .select("id, title, start_date, end_date")
+        .eq("id", event_id)
+        .maybeSingle();
+
+      if (fetchError || !current) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `予定が見つかりません: ${fetchError?.message ?? "not found"}`,
+            },
+          ],
+          isError: true,
+        };
+      }
+
+      const cur = current as { start_date: string | null; end_date: string | null };
+      const update: Record<string, unknown> = {};
+      if (is_completed !== undefined) update.is_completed = is_completed;
+      if (start_date) {
+        update.start_date = start_date;
+        if (end_date === undefined && cur.end_date && cur.start_date) {
+          const dayMs = 24 * 60 * 60 * 1000;
+          const shift =
+            (Date.parse(`${start_date}T00:00:00Z`) -
+              Date.parse(`${cur.start_date}T00:00:00Z`)) /
+            dayMs;
+          const newEnd = new Date(
+            Date.parse(`${cur.end_date}T00:00:00Z`) + shift * dayMs
+          );
+          update.end_date = newEnd.toISOString().slice(0, 10);
+        }
+      }
+      if (end_date !== undefined) update.end_date = end_date;
+
+      const { data, error } = await supabase
+        .from("calendar_events")
+        .update(update as never)
+        .eq("id", event_id)
+        .select("id, title, start_date, start_time, end_date, end_time, is_completed")
+        .single();
+
+      if (error) {
+        return {
+          content: [{ type: "text", text: `更新失敗: ${error.message}` }],
+          isError: true,
+        };
+      }
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: `予定を更新しました\n\n変更前: ${JSON.stringify(current)}\n変更後: ${JSON.stringify(data, null, 2)}`,
+          },
+        ],
+      };
+    }
+  );
+
+  // =============================================
+  // 5-3. 翌営業日
+  // =============================================
+  server.registerTool(
+    "get_next_business_day",
+    {
+      title: "翌営業日",
+      description:
+        "指定日の翌営業日を返す。土日と、勤怠カレンダー(既定のカレンダーセット)に登録された休日を除く。",
+      inputSchema: {
+        date: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .describe("基準日 YYYY-MM-DD"),
+      },
+    },
+    async ({ date }) => {
+      const supabase = createAdminClient();
+      const dayMs = 24 * 60 * 60 * 1000;
+      const base = Date.parse(`${date}T00:00:00Z`);
+      const rangeEnd = new Date(base + 31 * dayMs).toISOString().slice(0, 10);
+
+      let { data: set } = await supabase
+        .from("work_calendar_sets")
+        .select("id")
+        .eq("is_default", true)
+        .maybeSingle();
+      if (!set) {
+        ({ data: set } = await supabase
+          .from("work_calendar_sets")
+          .select("id")
+          .limit(1)
+          .maybeSingle());
+      }
+
+      const holidays = new Map<string, string | null>();
+      if (set) {
+        const { data } = await supabase
+          .from("work_calendar_holidays")
+          .select("holiday_date, holiday_name")
+          .eq("calendar_set_id", (set as { id: string }).id)
+          .gt("holiday_date", date)
+          .lte("holiday_date", rangeEnd);
+        for (const h of (data || []) as { holiday_date: string; holiday_name: string | null }[]) {
+          holidays.set(h.holiday_date, h.holiday_name);
+        }
+      }
+
+      const skipped: string[] = [];
+      for (let i = 1; i <= 31; i++) {
+        const d = new Date(base + i * dayMs);
+        const ymd = d.toISOString().slice(0, 10);
+        const dow = d.getUTCDay();
+        if (dow === 0 || dow === 6) {
+          skipped.push(`${ymd}(${dow === 0 ? "日" : "土"})`);
+          continue;
+        }
+        if (holidays.has(ymd)) {
+          skipped.push(`${ymd}(${holidays.get(ymd) || "休日"})`);
+          continue;
+        }
+        return {
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify(
+                {
+                  date,
+                  next_business_day: ymd,
+                  skipped,
+                  holiday_calendar_found: !!set,
+                },
+                null,
+                2
+              ),
+            },
+          ],
+        };
+      }
+
+      return {
+        content: [{ type: "text", text: "31日以内に営業日が見つかりません" }],
+        isError: true,
+      };
+    }
+  );
+
+  // =============================================
   // 6. 請求書一覧
   // =============================================
   server.registerTool(
