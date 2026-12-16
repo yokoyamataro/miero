@@ -328,9 +328,8 @@ export function InvoiceList({
       {/* フィルタ */}
       <Card>
         <CardContent className="pt-6 space-y-4">
-          {/* クイックフィルタ (よく使う絞込) */}
+          {/* クイックフィルタ */}
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-muted-foreground">クイック:</span>
             <Button
               type="button"
               size="sm"
@@ -350,23 +349,6 @@ export function InvoiceList({
               }
             >
               未入金のみ
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={
-                filterAccounting === "unregistered" && filterPayment === "unreceived"
-                  ? "default"
-                  : "outline"
-              }
-              onClick={() => {
-                const alreadyBoth =
-                  filterAccounting === "unregistered" && filterPayment === "unreceived";
-                setFilterAccounting(alreadyBoth ? "all" : "unregistered");
-                setFilterPayment(alreadyBoth ? "all" : "unreceived");
-              }}
-            >
-              未処理 かつ 未入金
             </Button>
           </div>
 
@@ -401,30 +383,6 @@ export function InvoiceList({
                     {entity.name}
                   </SelectItem>
                 ))}
-              </SelectContent>
-            </Select>
-
-            {/* 入金フィルタ */}
-            <Select value={filterPayment} onValueChange={setFilterPayment}>
-              <SelectTrigger className="w-[130px]">
-                <SelectValue placeholder="入金状況" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">すべて</SelectItem>
-                <SelectItem value="received">入金済</SelectItem>
-                <SelectItem value="unreceived">未入金</SelectItem>
-              </SelectContent>
-            </Select>
-
-            {/* 会計登録フィルタ */}
-            <Select value={filterAccounting} onValueChange={setFilterAccounting}>
-              <SelectTrigger className="w-[130px]">
-                <SelectValue placeholder="会計登録" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">すべて</SelectItem>
-                <SelectItem value="registered">登録済</SelectItem>
-                <SelectItem value="unregistered">未登録</SelectItem>
               </SelectContent>
             </Select>
 
