@@ -320,13 +320,56 @@ export function InvoiceList({
     filterFiscalYear !== String(currentFY) ||
     filterMonth !== null;
 
-  const months = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+  // 4月はじまりの年度順
+  const months = [4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2, 3];
 
   return (
     <div className="space-y-6">
       {/* フィルタ */}
       <Card>
         <CardContent className="pt-6 space-y-4">
+          {/* クイックフィルタ (よく使う絞込) */}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-muted-foreground">クイック:</span>
+            <Button
+              type="button"
+              size="sm"
+              variant={filterAccounting === "unregistered" ? "default" : "outline"}
+              onClick={() =>
+                setFilterAccounting(filterAccounting === "unregistered" ? "all" : "unregistered")
+              }
+            >
+              未処理のみ
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={filterPayment === "unreceived" ? "default" : "outline"}
+              onClick={() =>
+                setFilterPayment(filterPayment === "unreceived" ? "all" : "unreceived")
+              }
+            >
+              未入金のみ
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={
+                filterAccounting === "unregistered" && filterPayment === "unreceived"
+                  ? "default"
+                  : "outline"
+              }
+              onClick={() => {
+                const alreadyBoth =
+                  filterAccounting === "unregistered" && filterPayment === "unreceived";
+                setFilterAccounting(alreadyBoth ? "all" : "unregistered");
+                setFilterPayment(alreadyBoth ? "all" : "unreceived");
+              }}
+            >
+              未処理 かつ 未入金
+            </Button>
+          </div>
+
           {/* 1行目: 検索と基本フィルタ */}
           <div className="flex flex-wrap gap-4">
             {/* 検索 */}
