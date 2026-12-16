@@ -78,6 +78,8 @@ Claude が `get_fiscal_year_summary` や `list_invoices` を自動で呼び出�
 | `get_project` | 業務詳細 + 顧客 + 担当 + 関連請求書 |
 | `list_calendar_events` | 期間指定で予定一覧 |
 | `create_calendar_event` | 予定作成 |
+| `update_calendar_event` | 予定更新 (完了チェック・日付の持ち越しなど) |
+| `get_next_business_day` | 翌営業日 (土日・勤怠カレンダーの休日を除く) |
 | `list_invoices` | 請求書一覧 (年度/月/顧客/入金状態で絞込) |
 | `get_fiscal_year_summary` | 年度別の件数・合計額・入金状況 |
 | `extract_event_from_text` | テキスト(メール等)から予定情報抽出の指示 |

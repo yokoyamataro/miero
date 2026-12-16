@@ -18,6 +18,27 @@ function getFiscalYear(d: Date): number {
   return m < 3 ? y - 1 : y;
 }
 
+// YYYY-MM-DD の日付計算 (タイムゾーンの影響を受けないよう UTC で扱う)
+function isValidDate(s: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(`${s}T00:00:00Z`));
+}
+
+function addDays(s: string, n: number): string {
+  const d = new Date(`${s}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+function diffDays(from: string, to: string): number {
+  return Math.round(
+    (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000
+  );
+}
+
+function todayInTokyo(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tokyo" }).format(new Date());
+}
+
 export function createMcpServer() {
   const server = new McpServer({
     name: "miero",
@@ -324,6 +345,217 @@ export function createMcpServer() {
           {
             type: "text",
             text: `予定を作成しました\n\n${JSON.stringify(data, null, 2)}`,
+          },
+        ],
+      };
+    }
+  );
+
+  // =============================================
+  // 5b. 予定更新 (完了チェック・日付変更など)
+  // =============================================
+  server.registerTool(
+    "update_calendar_event",
+    {
+      title: "予定更新",
+      description:
+        "既存の予定を更新する。完了チェック(is_completed)や日付変更(持ち越し)に使う。指定した項目だけ変更する。start_date だけ変えて end_date を省略した場合、end_date は同じ日数だけ自動でずらす。",
+      inputSchema: {
+        event_id: z.string().describe("予定ID (UUID)"),
+        is_completed: z.boolean().optional().describe("完了フラグ"),
+        title: z.string().optional().describe("タイトル"),
+        start_date: z.string().optional().describe("開始日 YYYY-MM-DD"),
+        start_time: z
+          .string()
+          .nullable()
+          .optional()
+          .describe("開始時刻 HH:mm (null で時刻なし)"),
+        end_date: z.string().nullable().optional().describe("終了日 YYYY-MM-DD"),
+        end_time: z
+          .string()
+          .nullable()
+          .optional()
+          .describe("終了時刻 HH:mm (null で時刻なし)"),
+        all_day: z.boolean().optional().describe("終日予定か"),
+        location: z.string().nullable().optional().describe("場所"),
+        description: z.string().nullable().optional().describe("詳細・備考"),
+      },
+    },
+    async ({ event_id, ...fields }) => {
+      const supabase = createAdminClient();
+      const cols =
+        "id, title, description, start_date, start_time, end_date, end_time, all_day, is_completed, location, created_by";
+
+      const { data: before, error: getError } = await supabase
+        .from("calendar_events")
+        .select(cols)
+        .eq("id", event_id)
+        .maybeSingle();
+
+      if (getError || !before) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `予定が見つかりません: ${getError?.message ?? "not found"}`,
+            },
+          ],
+          isError: true,
+        };
+      }
+
+      const update: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(fields)) {
+        if (v !== undefined) update[k] = v;
+      }
+
+      if (Object.keys(update).length === 0) {
+        return {
+          content: [{ type: "text", text: "変更する項目が指定されていません" }],
+          isError: true,
+        };
+      }
+
+      if (update.start_date !== undefined && !isValidDate(update.start_date as string)) {
+        return {
+          content: [{ type: "text", text: "start_date は YYYY-MM-DD 形式で指定してください" }],
+          isError: true,
+        };
+      }
+
+      // 開始日だけ変えた場合は終了日も同じ日数ずらす
+      const prev = before as { start_date: string; end_date: string | null };
+      if (
+        update.start_date !== undefined &&
+        fields.end_date === undefined &&
+        prev.end_date
+      ) {
+        const delta = diffDays(prev.start_date, update.start_date as string);
+        update.end_date = addDays(prev.end_date, delta);
+      }
+
+      const { data: after, error } = await supabase
+        .from("calendar_events")
+        .update(update as never)
+        .eq("id", event_id)
+        .select(cols)
+        .single();
+
+      if (error) {
+        return {
+          content: [{ type: "text", text: `更新失敗: ${error.message}` }],
+          isError: true,
+        };
+      }
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: `予定を更新しました\n\n${JSON.stringify({ before, after }, null, 2)}`,
+          },
+        ],
+      };
+    }
+  );
+
+  // =============================================
+  // 5c. 翌営業日
+  // =============================================
+  server.registerTool(
+    "get_next_business_day",
+    {
+      title: "翌営業日取得",
+      description:
+        "指定日の翌営業日を返す。土日と勤怠カレンダーの休日を除く。社員IDを渡すとその社員の勤怠カレンダー、なければデフォルトのカレンダーを使う。",
+      inputSchema: {
+        date: z
+          .string()
+          .optional()
+          .describe("基準日 YYYY-MM-DD。省略時は今日(日本時間)"),
+        employee_id: z
+          .string()
+          .optional()
+          .describe("社員ID。その社員の勤怠カレンダーで判定する"),
+      },
+    },
+    async ({ date, employee_id }) => {
+      const base = date || todayInTokyo();
+      if (!isValidDate(base)) {
+        return {
+          content: [{ type: "text", text: "date は YYYY-MM-DD 形式で指定してください" }],
+          isError: true,
+        };
+      }
+
+      const supabase = createAdminClient();
+
+      let calendarSetId: string | null = null;
+      if (employee_id) {
+        const { data: emp } = await supabase
+          .from("employees")
+          .select("work_calendar_set_id")
+          .eq("id", employee_id)
+          .maybeSingle();
+        calendarSetId =
+          (emp as { work_calendar_set_id: string | null } | null)?.work_calendar_set_id ?? null;
+      }
+      if (!calendarSetId) {
+        const { data: def } = await supabase
+          .from("work_calendar_sets")
+          .select("id")
+          .eq("is_default", true)
+          .limit(1)
+          .maybeSingle();
+        calendarSetId = (def as { id: string } | null)?.id ?? null;
+      }
+
+      const searchEnd = addDays(base, 60);
+      const holidays = new Map<string, string | null>();
+      if (calendarSetId) {
+        const { data } = await supabase
+          .from("work_calendar_holidays")
+          .select("holiday_date, holiday_name")
+          .eq("calendar_set_id", calendarSetId)
+          .gt("holiday_date", base)
+          .lte("holiday_date", searchEnd);
+        for (const h of (data || []) as { holiday_date: string; holiday_name: string | null }[]) {
+          holidays.set(h.holiday_date, h.holiday_name);
+        }
+      }
+
+      const skipped: { date: string; reason: string }[] = [];
+      let d = addDays(base, 1);
+      while (d <= searchEnd) {
+        const dow = new Date(`${d}T00:00:00Z`).getUTCDay();
+        if (dow === 0 || dow === 6) {
+          skipped.push({ date: d, reason: dow === 0 ? "日曜" : "土曜" });
+        } else if (holidays.has(d)) {
+          skipped.push({ date: d, reason: holidays.get(d) || "休日" });
+        } else {
+          break;
+        }
+        d = addDays(d, 1);
+      }
+
+      const weekdays = ["日", "月", "火", "水", "木", "金", "土"];
+      const dow = new Date(`${d}T00:00:00Z`).getUTCDay();
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              {
+                base_date: base,
+                next_business_day: d,
+                weekday: weekdays[dow],
+                calendar_set_id: calendarSetId,
+                skipped,
+              },
+              null,
+              2
+            ),
           },
         ],
       };
