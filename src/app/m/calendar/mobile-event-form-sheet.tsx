@@ -30,6 +30,8 @@ interface MobileEventFormSheetProps {
   onOpenChange: (open: boolean) => void;
   date: Date | null;
   event: CalendarEventWithParticipants | null;
+  // 複製元: 値を event と同じ構造で受け取るが、保存時は新規作成する
+  duplicateFrom?: CalendarEventWithParticipants | null;
   categories: EventCategory[];
   employees: Employee[];
   currentEmployeeId: string | null;
@@ -38,8 +40,8 @@ interface MobileEventFormSheetProps {
 // 時間オプション (0-23)
 const HOUR_OPTIONS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
 
-// 分オプション (15分単位)
-const MINUTE_OPTIONS = ["00", "15", "30", "45"];
+// 分オプション (5分単位)
+const MINUTE_OPTIONS = ["00", "05", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55"];
 
 // 時刻を結合
 function combineTime(hour: string, minute: string): string {
@@ -59,6 +61,7 @@ export function MobileEventFormSheet({
   onOpenChange,
   date,
   event,
+  duplicateFrom,
   categories,
   employees,
   currentEmployeeId,
@@ -113,6 +116,23 @@ export function MobileEventFormSheet({
       setLinkedProjectId(event.project_id);
       setLinkedProjectCode(event.project?.code || null);
       setLinkedProjectName(event.project?.name || null);
+    } else if (duplicateFrom) {
+      // 複製モード: 内容をコピー、保存時は新規作成
+      setTitle(duplicateFrom.title);
+      setCategoryId(duplicateFrom.event_category_id || categories[0]?.id || "");
+      setStartDate(duplicateFrom.start_date);
+      const dupStart = splitTime(duplicateFrom.start_time?.slice(0, 5) || "");
+      setStartHour(dupStart.hour);
+      setStartMinute(dupStart.minute);
+      const dupEnd = splitTime(duplicateFrom.end_time?.slice(0, 5) || "");
+      setEndHour(dupEnd.hour);
+      setEndMinute(dupEnd.minute);
+      setAllDay(duplicateFrom.all_day);
+      setLocation(duplicateFrom.location || "");
+      setParticipantIds(duplicateFrom.participants.map((p) => p.id));
+      setLinkedProjectId(duplicateFrom.project_id);
+      setLinkedProjectCode(duplicateFrom.project?.code || null);
+      setLinkedProjectName(duplicateFrom.project?.name || null);
     } else if (date) {
       const dateStr = format(date, "yyyy-MM-dd");
       setTitle("");
@@ -130,7 +150,7 @@ export function MobileEventFormSheet({
       setLinkedProjectName(null);
     }
     setError(null);
-  }, [event, date, open, categories, currentEmployeeId]);
+  }, [event, duplicateFrom, date, open, categories, currentEmployeeId]);
 
   // 業務を選択
   const handleProjectSelect = (project: ProjectForLink) => {

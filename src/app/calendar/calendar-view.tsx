@@ -85,6 +85,7 @@ export function CalendarView({
   const [showEventModal, setShowEventModal] = useState(false);
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<CalendarEventWithParticipants | null>(null);
+  const [duplicateFrom, setDuplicateFrom] = useState<CalendarEventWithParticipants | null>(null);
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [employeeFilter, setEmployeeFilter] = useState<EmployeeFilter>("me");
   const [resizingEvent, setResizingEvent] = useState<{
@@ -214,6 +215,16 @@ export function CalendarView({
   const handleEditEvent = (event: CalendarEventWithParticipants) => {
     setShowDetailModal(false);
     setSelectedEvent(event);
+    setDuplicateFrom(null);
+    setSelectedDate(parseISO(event.start_date));
+    setShowEventModal(true);
+  };
+
+  // イベント複製: 新規モーダルを開いて内容をコピー
+  const handleDuplicateEvent = (event: CalendarEventWithParticipants) => {
+    setShowDetailModal(false);
+    setSelectedEvent(null);
+    setDuplicateFrom(event);
     setSelectedDate(parseISO(event.start_date));
     setShowEventModal(true);
   };
@@ -1015,11 +1026,15 @@ export function CalendarView({
       {/* イベント作成・編集モーダル */}
       <EventModal
         open={showEventModal}
-        onOpenChange={setShowEventModal}
+        onOpenChange={(open) => {
+          setShowEventModal(open);
+          if (!open) setDuplicateFrom(null);
+        }}
         employees={employees}
         eventCategories={eventCategories}
         selectedDate={selectedDate}
         event={selectedEvent}
+        duplicateFrom={duplicateFrom}
         onSaved={handleEventSaved}
         currentEmployeeId={currentEmployeeId}
       />
@@ -1030,6 +1045,7 @@ export function CalendarView({
         onOpenChange={setShowDetailModal}
         event={selectedEvent}
         onEdit={handleEditEvent}
+        onDuplicate={handleDuplicateEvent}
         onDeleted={handleEventDeleted}
         onUpdated={(updatedEvent) => handleEventSaved(updatedEvent, false)}
       />

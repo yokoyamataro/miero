@@ -33,8 +33,8 @@ interface MobileEventSheetProps {
 
 // 時間オプション (0-23)
 const HOUR_OPTIONS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
-// 分オプション (15分単位)
-const MINUTE_OPTIONS = ["00", "15", "30", "45"];
+// 分オプション (5分単位)
+const MINUTE_OPTIONS = ["00", "05", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55"];
 
 export function MobileEventSheet({
   open,

@@ -274,6 +274,42 @@ export function createMcpServer() {
   );
 
   // =============================================
+  // 4b. 予定区分一覧 (create_calendar_event で使う category の選択肢)
+  // =============================================
+  server.registerTool(
+    "list_event_categories",
+    {
+      title: "予定区分一覧",
+      description:
+        "予定の区分 (内業・外出・現場・会議・出張 など) の一覧を取得する。create_calendar_event の category パラメータに使う名前を確認できる。",
+      inputSchema: {},
+    },
+    async () => {
+      const supabase = createAdminClient();
+      const { data, error } = await supabase
+        .from("event_categories")
+        .select("id, name")
+        .order("sort_order");
+
+      if (error) {
+        return {
+          content: [{ type: "text", text: `取得失敗: ${error.message}` }],
+          isError: true,
+        };
+      }
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: `${(data || []).length}件の区分\n\n${JSON.stringify(data, null, 2)}`,
+          },
+        ],
+      };
+    }
+  );
+
+  // =============================================
   // 5. 予定作成
   // =============================================
   server.registerTool(
@@ -281,7 +317,7 @@ export function createMcpServer() {
     {
       title: "予定作成",
       description:
-        "カレンダーに予定を新規登録する。end_date/end_time は省略可(同日扱い)。",
+        "カレンダーに予定を新規登録する。end_date/end_time は省略可(同日扱い)。category は内業/外出/現場/来客/出張/研修/会議/ごみ/休み/その他 から選択。list_event_categories で確認可。",
       inputSchema: {
         title: z.string().describe("予定のタイトル"),
         start_date: z.string().describe("開始日 YYYY-MM-DD"),
@@ -299,6 +335,18 @@ export function createMcpServer() {
         all_day: z.boolean().optional().describe("終日予定か"),
         location: z.string().nullable().optional().describe("場所"),
         description: z.string().nullable().optional().describe("詳細・備考"),
+        category: z
+          .string()
+          .nullable()
+          .optional()
+          .describe(
+            "区分名 (内業/外出/現場/来客/出張/研修/会議/ごみ/休み/その他)。未指定ならその他扱い。"
+          ),
+        event_category_id: z
+          .string()
+          .nullable()
+          .optional()
+          .describe("区分ID (category の代わりに直接UUID指定したい場合のみ)"),
         created_by_employee_id: z
           .string()
           .optional()
@@ -314,9 +362,40 @@ export function createMcpServer() {
       all_day,
       location,
       description,
+      category,
+      event_category_id,
       created_by_employee_id,
     }) => {
       const supabase = createAdminClient();
+
+      // 区分: category 名が与えられていたら ID を引く
+      let resolvedCategoryId = event_category_id || null;
+      if (!resolvedCategoryId && category) {
+        const { data: cat, error: catErr } = await supabase
+          .from("event_categories")
+          .select("id, name")
+          .eq("name", category)
+          .maybeSingle();
+        if (catErr) {
+          return {
+            content: [{ type: "text", text: `区分検索失敗: ${catErr.message}` }],
+            isError: true,
+          };
+        }
+        if (!cat) {
+          return {
+            content: [
+              {
+                type: "text",
+                text: `区分名「${category}」が見つかりません。list_event_categories で確認してください。`,
+              },
+            ],
+            isError: true,
+          };
+        }
+        resolvedCategoryId = cat.id;
+      }
+
       const { data, error } = await supabase
         .from("calendar_events")
         .insert({
@@ -328,9 +407,12 @@ export function createMcpServer() {
           all_day: all_day ?? false,
           location: location || null,
           description: description || null,
+          event_category_id: resolvedCategoryId,
           created_by: created_by_employee_id || null,
         })
-        .select("id, title, start_date, start_time, end_date, end_time")
+        .select(
+          "id, title, start_date, start_time, end_date, end_time, event_category_id"
+        )
         .single();
 
       if (error) {

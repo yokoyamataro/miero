@@ -20,6 +20,7 @@ import {
   Users,
   Edit,
   Trash2,
+  Copy,
   ExternalLink,
   FileText,
   Briefcase,
@@ -44,14 +45,15 @@ import { ProjectSearch } from "./project-search";
 
 // 時間オプション (0-23)
 const HOUR_OPTIONS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
-// 分オプション (15分単位)
-const MINUTE_OPTIONS = ["00", "15", "30", "45"];
+// 分オプション (5分単位)
+const MINUTE_OPTIONS = ["00", "05", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55"];
 
 interface EventDetailModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   event: CalendarEventWithParticipants | null;
   onEdit: (event: CalendarEventWithParticipants) => void;
+  onDuplicate?: (event: CalendarEventWithParticipants) => void;
   onDeleted: (eventId: string) => void;
   onUpdated?: (event: CalendarEventWithParticipants) => void;
 }
@@ -61,6 +63,7 @@ export function EventDetailModal({
   onOpenChange,
   event,
   onEdit,
+  onDuplicate,
   onDeleted,
   onUpdated,
 }: EventDetailModalProps) {
@@ -669,10 +672,16 @@ export function EventDetailModal({
             <Trash2 className="h-4 w-4 mr-1" />
             削除
           </Button>
-          <div className="flex gap-2">
+          <div className="flex gap-2 flex-wrap">
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               閉じる
             </Button>
+            {onDuplicate && (
+              <Button variant="outline" onClick={() => onDuplicate(event)}>
+                <Copy className="h-4 w-4 mr-1" />
+                複製
+              </Button>
+            )}
             <Button onClick={() => onEdit(event)}>
               <Edit className="h-4 w-4 mr-1" />
               編集

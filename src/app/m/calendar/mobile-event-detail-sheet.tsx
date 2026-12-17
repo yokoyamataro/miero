@@ -10,6 +10,7 @@ import {
   MapPin,
   Users,
   Pencil,
+  Copy,
   CheckCircle,
   Circle,
   Loader2,
@@ -57,8 +58,8 @@ interface MobileEventDetailSheetProps {
 
 // 時間オプション (0-23)
 const HOUR_OPTIONS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
-// 分オプション (15分単位)
-const MINUTE_OPTIONS = ["00", "15", "30", "45"];
+// 分オプション (5分単位)
+const MINUTE_OPTIONS = ["00", "05", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55"];
 
 export function MobileEventDetailSheet({
   open,
@@ -72,6 +73,7 @@ export function MobileEventDetailSheet({
 }: MobileEventDetailSheetProps) {
   const router = useRouter();
   const [showForm, setShowForm] = useState(false);
+  const [duplicateMode, setDuplicateMode] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   // 完了フォーム用の状態
@@ -152,13 +154,22 @@ export function MobileEventDetailSheet({
   };
 
   const handleEditClick = () => {
+    setDuplicateMode(false);
     setShowForm(true);
+  };
+
+  const handleDuplicateClick = () => {
+    setDuplicateMode(true);
+    setShowForm(true);
+    // 詳細シートも閉じる
+    onOpenChange(false);
   };
 
   const handleFormClose = (isOpen: boolean) => {
     setShowForm(isOpen);
     if (!isOpen) {
-      // 編集後はリフレッシュ
+      setDuplicateMode(false);
+      // 編集・複製後はリフレッシュ
       router.refresh();
     }
   };
@@ -575,7 +586,7 @@ export function MobileEventDetailSheet({
           </div>
 
           {/* フッターボタン */}
-          <div className="flex gap-2 pt-4 border-t">
+          <div className="flex gap-2 pt-4 border-t flex-wrap">
             <Button
               variant="destructive"
               size="sm"
@@ -586,10 +597,14 @@ export function MobileEventDetailSheet({
               削除
             </Button>
             <div className="flex-1" />
-            <Button variant="outline" onClick={() => onOpenChange(false)}>
+            <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
               閉じる
             </Button>
-            <Button onClick={handleEditClick}>
+            <Button variant="outline" size="sm" onClick={handleDuplicateClick}>
+              <Copy className="h-4 w-4 mr-1" />
+              複製
+            </Button>
+            <Button size="sm" onClick={handleEditClick}>
               <Pencil className="h-4 w-4 mr-1" />
               編集
             </Button>
@@ -597,12 +612,13 @@ export function MobileEventDetailSheet({
         </SheetContent>
       </Sheet>
 
-      {/* イベント編集フォーム */}
+      {/* イベント編集・複製フォーム */}
       <MobileEventFormSheet
         open={showForm}
         onOpenChange={handleFormClose}
         date={event ? parseISO(event.start_date) : null}
-        event={event}
+        event={duplicateMode ? null : event}
+        duplicateFrom={duplicateMode ? event : null}
         categories={categories}
         employees={employees}
         currentEmployeeId={currentEmployeeId}

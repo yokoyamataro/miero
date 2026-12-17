@@ -35,6 +35,8 @@ interface EventModalProps {
   eventCategories: EventCategory[];
   selectedDate: Date | null;
   event: CalendarEventWithParticipants | null;
+  // 複製元: 値を event と同じ構造で受け取るが、保存時は新規作成する
+  duplicateFrom?: CalendarEventWithParticipants | null;
   onSaved: (savedEvent: CalendarEventWithParticipants | CalendarEventWithParticipants[], isNew: boolean) => void;
   currentEmployeeId: string | null;
   initialStartTime?: { hour: string; minute: string } | null;
@@ -44,8 +46,8 @@ interface EventModalProps {
 // 時間オプション (0-23)
 const HOUR_OPTIONS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
 
-// 分オプション (15分単位)
-const MINUTE_OPTIONS = ["00", "15", "30", "45"];
+// 分オプション (5分単位)
+const MINUTE_OPTIONS = ["00", "05", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55"];
 
 // 時刻を結合
 function combineTime(hour: string, minute: string): string {
@@ -67,6 +69,7 @@ export function EventModal({
   eventCategories,
   selectedDate,
   event,
+  duplicateFrom,
   onSaved,
   currentEmployeeId,
   initialStartTime,
@@ -146,6 +149,33 @@ export function EventModal({
       setLinkedProjectCode(event.project?.code || null);
       setLinkedProjectName(event.project?.name || null);
       setNotifyMinutesBefore(event.notify_minutes_before ?? null);
+    } else if (duplicateFrom) {
+      // 複製モード: 内容をコピーするが、保存時は新規作成 (event === null のため)
+      // 完了フラグ・繰り返し設定はコピーしない
+      setTitle(duplicateFrom.title);
+      setDescription(duplicateFrom.description || "");
+      setCategoryId(duplicateFrom.event_category_id || eventCategories[0]?.id || "");
+      setStartDate(duplicateFrom.start_date);
+      const dupStart = splitTime(duplicateFrom.start_time?.slice(0, 5) || "");
+      setStartHour(dupStart.hour);
+      setStartMinute(dupStart.minute);
+      setEndDate(duplicateFrom.end_date || duplicateFrom.start_date);
+      const dupEnd = splitTime(duplicateFrom.end_time?.slice(0, 5) || "");
+      setEndHour(dupEnd.hour);
+      setEndMinute(dupEnd.minute);
+      setAllDay(duplicateFrom.all_day);
+      setIsCompleted(false);
+      setLocation(duplicateFrom.location || "");
+      setMapUrl(duplicateFrom.map_url || "");
+      setParticipantIds(duplicateFrom.participants.map((p) => p.id));
+      setLinkedProjectId(duplicateFrom.project_id);
+      setLinkedProjectCode(duplicateFrom.project?.code || null);
+      setLinkedProjectName(duplicateFrom.project?.name || null);
+      setNotifyMinutesBefore(duplicateFrom.notify_minutes_before ?? null);
+      // 繰り返し設定はコピーしない
+      setRecurrenceType("none");
+      setUseMultipleDates(false);
+      setSelectedDates([]);
     } else if (selectedDate) {
       const dateStr = format(selectedDate, "yyyy-MM-dd");
       setTitle("");
@@ -179,7 +209,7 @@ export function EventModal({
       setSelectedDates([]);
       setMultiCalendarBaseMonth(new Date());
     }
-  }, [event, selectedDate, open, eventCategories, currentEmployeeId, initialStartTime, initialEndTime]);
+  }, [event, duplicateFrom, selectedDate, open, eventCategories, currentEmployeeId, initialStartTime, initialEndTime]);
 
   // 業務を選択
   const handleProjectSelect = (project: ProjectForLink) => {
